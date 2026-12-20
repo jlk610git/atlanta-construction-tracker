@@ -280,9 +280,10 @@
         syncBtn.innerHTML = `<span class="sync-icon">✓</span> Auto-Synced Daily`;
         syncBtn.title = "GitHub Actions automatically syncs fresh Metro Atlanta permits every morning at 7 AM EST";
       }
+      const bust = Date.now();
       const [statsRes, projRes] = await Promise.all([
-        fetch("./data/stats.json"),
-        fetch("./data/projects.json"),
+        fetch(`./data/stats.json?t=${bust}`),
+        fetch(`./data/projects.json?t=${bust}`),
       ]);
       const statsData = await statsRes.json();
       state.allProjects = await projRes.json();

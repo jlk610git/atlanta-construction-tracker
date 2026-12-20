@@ -157,9 +157,13 @@ def safe_int(val) -> int | None:
         return None
 
 
-def classify_coa_stage(status_p: str | None, status_1: str | None) -> str:
+def classify_coa_stage(status_p: str | None, status_1: str | None, type_combo: str | None = None) -> str:
     sp = (status_p or "").strip().lower()
     s1 = (status_1 or "").strip().lower()
+    tc = (type_combo or "").strip().lower()
+    # Approved construction noise variances signal active heavy construction (including state-exempt builds)
+    if "noise" in tc and ("approved" in s1 or "issued" in s1):
+        return "Under Construction"
     # Check "under review" / "not issued" BEFORE "issued" because "not issued" contains "issued"
     if "under review" in sp or "not issued" in sp:
         return "Planning"
@@ -285,11 +289,11 @@ def sync_coa_permits(conn: sqlite3.Connection, now_iso: str, max_recent: int = 2
             if job_val == 0.0 and a.get("JobValue"):
                 job_val = safe_float(a.get("JobValue"), 0.0)
 
-            stage = classify_coa_stage(a.get("statusP"), a.get("Status_1"))
+            stage = classify_coa_stage(a.get("statusP"), a.get("Status_1"), tc)
             category = classify_coa_category(tc, a.get("Use_"), a.get("Subtype"))
             opened = ms_to_iso(a.get("OrigOpened") or a.get("Opend"))
             sdate = ms_to_iso(a.get("StatusDate") or a.get("R_StatDate"))
-            address = (a.get("Address") or "").strip()
+            address = (a.get("Address") or "").strip().rstrip(", ").strip()
             name = (a.get("Name") or "").strip() or address or rec_id
             parcel = (a.get("PARCEL") or "").strip()
 
