@@ -1,0 +1,39 @@
+name: Daily Atlanta Permit Sync
+
+on:
+  schedule:
+    - cron: "0 12 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  sync-and-publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Sync live Metro Atlanta permit & development data
+        run: python3 scripts/sync_data.py
+
+      - name: Export static JSON bundle for GitHub Pages
+        run: python3 scripts/export_static.py
+
+      - name: Commit updated data to docs/
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs/
+          if git diff --staged --quiet; then
+            echo "No data changes to commit."
+          else
+            git commit -m "chore: daily Metro Atlanta permit sync ($(date -u +'%Y-%m-%d'))"
+            git push
+          fi
