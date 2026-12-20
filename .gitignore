@@ -1,0 +1,10 @@
+# Local SQLite database (rebuilt automatically by scripts/sync_data.py)
+data/*.db
+data/*.db-journal
+data/*.db-wal
+
+# Python / OS noise
+__pycache__/
+*.pyc
+.DS_Store
+.env

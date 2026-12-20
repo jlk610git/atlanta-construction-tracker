@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Atlanta Construction Tracker — Live Permits, Zoning &amp; Development Map</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display&family=IBM+Plex+Mono:wght@400;500&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.css" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <!-- Top Header -->
+  <header class="topbar">
+    <div class="topbar-left">
+      <div class="brand">
+        <span class="brand-dot"></span>
+        <span class="brand-name">ATLANTA<span>BUILD</span></span>
+        <span class="brand-tag">LIVE PUBLIC RECORDS</span>
+      </div>
+    </div>
+    <div class="topbar-right">
+      <span id="last-sync-label" class="sync-meta">Loading live data...</span>
+      <button id="btn-sync" class="btn btn-secondary" title="Fetch fresh permits from City of Atlanta, Alpharetta, Johns Creek & Sandy Springs">
+        <span class="sync-icon">↻</span> Sync Live Data
+      </button>
+      <button id="btn-export" class="btn btn-primary" title="Download currently filtered projects as CSV">
+        ↓ Export CSV
+      </button>
+    </div>
+  </header>
+
+  <!-- Primary Stage / Recency Tabs -->
+  <nav class="tabs-bar">
+    <div class="tabs-group" role="tablist">
+      <button class="tab-btn active" data-tab="recent" role="tab">
+        Recent Filings <span class="tab-count" id="count-recent">—</span>
+      </button>
+      <button class="tab-btn" data-tab="under_construction" role="tab">
+        <span class="dot dot-uc"></span> Under Construction <span class="tab-count" id="count-uc">—</span>
+      </button>
+      <button class="tab-btn" data-tab="planning" role="tab">
+        <span class="dot dot-plan"></span> Planning &amp; Zoning <span class="tab-count" id="count-plan">—</span>
+      </button>
+      <button class="tab-btn" data-tab="all" role="tab">
+        All Projects <span class="tab-count" id="count-all">—</span>
+      </button>
+      <button class="tab-btn" data-tab="watched" role="tab">
+        ★ Tracked <span class="tab-count" id="count-watched">0</span>
+      </button>
+    </div>
+
+    <div class="view-toggle" title="Switch workspace layout">
+      <button class="view-btn active" data-view="split">Split</button>
+      <button class="view-btn" data-view="map">Map</button>
+      <button class="view-btn" data-view="table">Table</button>
+    </div>
+  </nav>
+
+  <!-- Recency Window Bar + Filters -->
+  <section class="controls-bar">
+    <div class="days-row" id="days-row">
+      <span class="control-label">FILED WITHIN:</span>
+      <div class="pill-group" id="days-pills">
+        <button class="pill" data-days="7">7d</button>
+        <button class="pill" data-days="14">14d</button>
+        <button class="pill" data-days="30">30d</button>
+        <button class="pill active" data-days="60">60d</button>
+        <button class="pill" data-days="90">90d</button>
+        <button class="pill" data-days="180">180d</button>
+        <button class="pill" data-days="365">1 yr</button>
+        <button class="pill" data-days="0">All time</button>
+      </div>
+      <label class="custom-days">
+        <span>Custom days:</span>
+        <input type="number" id="custom-days-input" min="1" max="3650" placeholder="e.g. 45" />
+      </label>
+    </div>
+
+    <div class="filters-row">
+      <div class="search-wrap">
+        <span class="search-icon">⌕</span>
+        <input type="text" id="search-input" placeholder="Search address, project name, owner, parcel, or record ID..." />
+      </div>
+
+      <select id="filter-category" title="Filter by project type">
+        <option value="all">All Types</option>
+      </select>
+
+      <select id="filter-jurisdiction" title="Filter by city / jurisdiction">
+        <option value="all">All Metro Atlanta</option>
+      </select>
+
+      <select id="filter-min-value" title="Minimum job valuation">
+        <option value="">Any Value</option>
+        <option value="100000">$100K+</option>
+        <option value="500000">$500K+</option>
+        <option value="1000000">$1M+</option>
+        <option value="5000000">$5M+</option>
+        <option value="20000000">$20M+</option>
+      </select>
+
+      <select id="sort-select" title="Sort projects">
+        <option value="date_desc">Sort: Newest Filed</option>
+        <option value="value_desc">Sort: Highest Valuation ($)</option>
+        <option value="category_asc">Sort: Project Type (A–Z)</option>
+        <option value="status_date_desc">Sort: Recently Updated</option>
+        <option value="jurisdiction_asc">Sort: Jurisdiction</option>
+        <option value="title_asc">Sort: Project Name (A–Z)</option>
+      </select>
+
+      <label class="toggle-chip" title="Show only projects with a direct contractor phone or email on file">
+        <input type="checkbox" id="filter-has-contact" />
+        <span>📞 Has Contact</span>
+      </label>
+
+      <button id="btn-reset" class="btn btn-ghost">Reset</button>
+    </div>
+  </section>
+
+  <!-- Live KPI Strip -->
+  <section class="kpi-strip">
+    <div class="kpi-card">
+      <div class="kpi-label">MATCHING PROJECTS</div>
+      <div class="kpi-value" id="kpi-total">—</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label">REPORTED VALUATION</div>
+      <div class="kpi-value kpi-accent" id="kpi-value">—</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label">UNDER CONSTRUCTION</div>
+      <div class="kpi-value" id="kpi-uc">—</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label">PLANNING / IN REVIEW</div>
+      <div class="kpi-value" id="kpi-plan">—</div>
+    </div>
+  </section>
+
+  <!-- Main Workspace: Map + Data Table -->
+  <main class="workspace view-split" id="workspace">
+    <!-- Interactive Map Pane -->
+    <div class="map-pane">
+      <div id="map"></div>
+      <button id="btn-map-area" class="map-area-btn" title="Filter table to only projects visible in the current map view">
+        ⌖ Search this map area
+      </button>
+      <div class="map-legend">
+        <span><i class="legend-dot" style="background:#0C4A3E"></i> Under Construction</span>
+        <span><i class="legend-dot" style="background:#2563EB"></i> Planning / Zoning</span>
+        <span><i class="legend-dot" style="background:#6B7280"></i> Completed</span>
+        <span><i class="legend-dot" style="background:#D97706"></i> Tracked (★)</span>
+      </div>
+      <div class="map-counter" id="map-counter">Showing 0 pins</div>
+    </div>
+
+    <!-- Data Table Pane -->
+    <div class="table-pane">
+      <div class="table-scroll">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th class="col-star" title="Track project">★</th>
+              <th class="sortable" data-sort="title_asc">Project / Address</th>
+              <th>Stage</th>
+              <th class="sortable" data-sort="category_asc">Type</th>
+              <th class="sortable num" data-sort="value_desc">Valuation</th>
+              <th class="sortable" data-sort="date_desc">Filed</th>
+              <th class="sortable" data-sort="jurisdiction_asc">City</th>
+              <th>Contact / Owner</th>
+            </tr>
+          </thead>
+          <tbody id="table-body">
+            <tr><td colspan="8" class="empty-state">Loading Metro Atlanta construction records...</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="table-footer">
+        <span id="table-showing">Showing 0 of 0</span>
+        <button id="btn-load-more" class="btn btn-secondary hidden">Load More</button>
+      </div>
+    </div>
+  </main>
+
+  <!-- Project Detail Slide-Over Drawer -->
+  <aside class="drawer hidden" id="detail-drawer">
+    <div class="drawer-header">
+      <div>
+        <div class="drawer-kicker" id="d-kicker">RECORD ID</div>
+        <h2 class="drawer-title" id="d-title">Project Title</h2>
+        <div class="drawer-address" id="d-address">Address</div>
+      </div>
+      <button class="btn-close" id="btn-close-drawer" title="Close">✕</button>
+    </div>
+
+    <div class="drawer-body">
+      <div class="drawer-badges" id="d-badges"></div>
+
+      <div class="drawer-kpis">
+        <div class="d-kpi">
+          <span>Valuation</span>
+          <strong id="d-value">—</strong>
+        </div>
+        <div class="d-kpi">
+          <span>Filed Date</span>
+          <strong id="d-opened">—</strong>
+        </div>
+        <div class="d-kpi">
+          <span>Status Date</span>
+          <strong id="d-status-date">—</strong>
+        </div>
+      </div>
+
+      <!-- Direct Contact Card (shown when phone/email/contact available) -->
+      <div class="contact-card hidden" id="d-contact-card">
+        <div class="contact-card-label">PRIMARY CONTACT / CONTRACTOR</div>
+        <div class="contact-card-name" id="d-contact-name">—</div>
+        <div class="contact-card-actions" id="d-contact-actions"></div>
+      </div>
+
+      <!-- Scope Description -->
+      <div class="desc-box hidden" id="d-desc-box">
+        <div class="contact-card-label">PROJECT SCOPE / NOTES ON FILING</div>
+        <p id="d-desc-text"></p>
+      </div>
+
+      <!-- Watchlist / Notes Box -->
+      <div class="track-box">
+        <div class="track-box-head">
+          <button id="d-star-btn" class="btn btn-star">☆ Track this project</button>
+          <select id="d-status-tag" class="status-tag-select" title="Pipeline tracking status">
+            <option value="Watching">Watching</option>
+            <option value="Contacted">Contacted</option>
+            <option value="Bidding">Bidding</option>
+            <option value="Site Visited">Site Visited</option>
+            <option value="Passed">Passed</option>
+          </select>
+        </div>
+        <textarea id="d-note-input" rows="3" placeholder="Add your personal tracking notes (e.g. GC contact, site visit, bid date, follow-up)..."></textarea>
+        <div class="track-box-foot">
+          <button id="d-save-note" class="btn btn-primary btn-sm">Save Tracking Info</button>
+          <span class="save-hint" id="d-save-hint"></span>
+        </div>
+      </div>
+
+      <!-- Structured Metadata Grid -->
+      <div class="spec-section">
+        <h3>Public Record Details</h3>
+        <dl class="spec-grid" id="d-specs"></dl>
+      </div>
+
+      <!-- External Links -->
+      <div class="drawer-links" id="d-links"></div>
+    </div>
+  </aside>
+
+  <div class="toast hidden" id="toast"></div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js"></script>
+  <script src="./app.js"></script>
+</body>
+</html>
