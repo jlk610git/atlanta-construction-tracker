@@ -32,7 +32,6 @@ NOISE_TYPES = {
     "open record request",
     "short term rental license renewal",
     "short term rental license",
-    "noise temporary variance",
     "business licenses",
     "alcohol license",
 }
@@ -198,6 +197,8 @@ def classify_coa_category(type_combo: str | None, use_val: str | None, subtype: 
             return "Residential New"
         return "Residential Reno / Add"
     if "zoning" in tc or "variance" in tc or "planning" in tc:
+        if "noise" in tc:
+            return "Site / Construction Variance"
         return "Planning / Zoning"
     return "Other"
 
