@@ -314,7 +314,7 @@ class TrackerHandler(BaseHTTPRequestHandler):
                 LEFT JOIN watchlist w ON w.project_id = p.id
                 WHERE {where_sql} AND p.lat IS NOT NULL AND p.lng IS NOT NULL
                 ORDER BY {order_sql}
-                LIMIT 4000
+                LIMIT 15000
                 """,
                 args,
             ).fetchall()

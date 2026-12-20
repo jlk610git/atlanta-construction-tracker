@@ -90,7 +90,7 @@
   }
 
   function initMap() {
-    map = L.map("map", { zoomControl: true }).setView([33.805, -84.365], 11);
+    map = L.map("map", { zoomControl: true, preferCanvas: true }).setView([33.805, -84.365], 11);
     const streetLayer = L.tileLayer(
       "https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}",
       { attribution: "Tiles &copy; Esri", maxZoom: 19 }
@@ -321,7 +321,7 @@
         under_construction_count: ucCnt,
         planning_count: plCnt,
         items: matched.slice(state.offset, state.offset + state.limit),
-        map_points: matched.slice(0, 4000),
+        map_points: matched,
       };
     } else {
       const res = await fetch(`/api/projects?${buildQueryParams(true)}`);
